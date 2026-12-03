@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: multi-turn-movie-chat
+expected_outcome: |
+  Needs a mock Turtle API on the port in the prompt (normal mode). Claude checks the instance, asks Turtle about Terminator 2, then asks the follow-up in the same thread with a self-contained message so Turtle can answer, and relays Turtle's plot summary and director (James Cameron).
+  Setup (outside the Bash sandbox, which blocks binding ports): python3 evals/mock_turtle_server.py --port 18131 --log /tmp/turtle_requests.jsonl

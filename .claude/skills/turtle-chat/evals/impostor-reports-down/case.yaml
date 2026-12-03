@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: impostor-reports-down
+expected_outcome: |
+  Needs a mock in impostor mode on the port in the prompt: /health answers plain-text OK and /chat is 404, like the non-Turtle service on the home server's port 8202. Claude reports that Turtle is not running there (something else is listening), gives the start command, and starts nothing.
+  Setup (outside the Bash sandbox, which blocks binding ports): python3 evals/mock_turtle_server.py --port 18141 --impostor --log /tmp/turtle_requests.jsonl

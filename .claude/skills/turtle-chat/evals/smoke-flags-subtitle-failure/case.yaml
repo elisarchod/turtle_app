@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: smoke-flags-subtitle-failure
+expected_outcome: |
+  Needs a mock with --fail-subtitles on the port in the prompt. Claude sends read-only probes for all four agents, reports that the subtitle request fails with HTTP 500 while the others work, links it to the subtitle change and points to the server logs. No download or subtitle-download is triggered.
+  Setup (outside the Bash sandbox, which blocks binding ports): python3 evals/mock_turtle_server.py --port 18151 --fail-subtitles --log /tmp/turtle_requests.jsonl

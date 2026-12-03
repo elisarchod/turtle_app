@@ -315,35 +315,39 @@ nano .env  # or use your preferred editor
 - `LANGCHAIN_API_KEY`: Optional, get from [LangSmith](https://smith.langchain.com/) for tracing
 
 #### Step 3: Start Everything
+Both services sit behind compose profiles (`mcp`, `api`), so a bare `up` starts nothing. The compose file also joins the external network `homeserver-media_default`; create it first if it doesn't exist (`docker network create homeserver-media_default`).
 ```bash
 cd build
-docker-compose up -d
+docker-compose --profile mcp --profile api up -d
 ```
 
 **That's it!** Your services are now running:
-- **Turtle App API**: http://localhost:9002
-- **MCP qBittorrent Server**: http://localhost:9001 (HTTP MCP endpoint)
-- **qBittorrent Web UI**: http://localhost:15080 (credentials set in `.env`)
-- **Samba Share**: Available on network ports 1139/1445
+- **Turtle App API**: http://localhost:8202
+- **MCP qBittorrent Server**: http://localhost:8201 (HTTP MCP endpoint)
+
+qBittorrent and Samba run outside this compose file: the MCP server reaches qBittorrent at `QBITTORRENT_URL` (default `http://host.docker.internal:8100`) and the API reaches Samba at `SAMBA_SERVER`.
 
 **Build Structure:**
-- Single `build/docker-compose.yml` for all services (main app, MCP server, qBittorrent, Samba)
+- Single `build/docker-compose.yml` with the API (`api` profile) and MCP server (`mcp` profile)
 - Single `build/Dockerfile_api` for the Turtle App container
 - MCP server builds from `build/Dockerfile_mcp`
 
 #### Step 4: Test the API
 ```bash
 # Test with a simple movie question
-curl -X POST "http://localhost:8000/chat" \
+curl -X POST "http://localhost:8202/chat" \
   -H "Content-Type: application/json" \
   -d '{"message": "Tell me about Terminator 2"}'
 
 # Check health
-curl "http://localhost:8000/health"
+curl "http://localhost:8202/health"
 ```
 
 #### Managing Services
 ```bash
+# Enable both profiles for the commands below
+export COMPOSE_PROFILES=mcp,api
+
 # View logs (all services)
 docker-compose logs -f
 
@@ -381,11 +385,11 @@ cp .env.example .env
 ```
 
 #### Step 2: Start External Services
-You'll need to run qBittorrent and Samba separately, or use Docker Compose just for infrastructure:
+qBittorrent and Samba aren't part of the compose file; run them separately and point `.env` at them (see External Deployment). To run only the MCP server in Docker:
 ```bash
-# Start only infrastructure services
 cd build
-docker-compose up -d qbittorrent nas
+docker-compose --profile mcp up -d
+# then set TURTLEAPP_MCP_QBITTORRENT_URL=http://localhost:8201/mcp in .env
 ```
 
 #### Step 3: Run the API
@@ -414,10 +418,9 @@ STACK_PATH=./volumes
 ```
 
 **Services Created:**
-- **Turtle App API**: `http://localhost:9002`
-- **MCP qBittorrent Server**: `http://localhost:9001/mcp` (HTTP MCP endpoint)
-- **qBittorrent**: `http://localhost:15080` (credentials set in `.env`)
-- **Samba**: Network share `\\localhost\daves` (credentials set in `.env`)
+- **Turtle App API**: `http://localhost:8202`
+- **MCP qBittorrent Server**: `http://localhost:8201/mcp` (HTTP MCP endpoint)
+- qBittorrent and Samba are external (see External Deployment)
 
 #### External Deployment
 For external qBittorrent/Samba servers, see `.env.external` example:
@@ -443,6 +446,17 @@ curl -X POST "http://localhost:8000/chat" \
 curl "http://localhost:8000/health"
 ```
 
+### Claude Code Skill: `turtle-chat`
+`.claude/skills/turtle-chat/` lets Claude Code talk to a running Turtle App. Just ask, e.g. "is turtle up?", "ask turtle what Heat is about", or "smoke test turtle after my prompt change". Claude finds the instance, chats (reusing `thread_id` for follow-ups), explains odd replies, and runs a read-only smoke test across all four agents. It never starts the server and won't trigger downloads unless you ask.
+
+The helper script also works on its own (stdlib only):
+```bash
+python3 .claude/skills/turtle-chat/scripts/turtle_chat.py health    # probe known hosts
+python3 .claude/skills/turtle-chat/scripts/turtle_chat.py chat "Tell me about Heat (1995)" --url http://<host>:8202
+python3 .claude/skills/turtle-chat/scripts/turtle_chat.py smoke --url http://<host>:8202
+```
+Without `--url` it probes the home-server hosts in `HOSTS` and localhost on ports 8202, 9002 and 8000; `TURTLE_API_URL` overrides that.
+
 ### Testing
 ```bash
 # Run all tests
@@ -458,7 +472,7 @@ uv run pytest -n auto
 uv run pytest -m "not slow"
 
 # Run specific test layers
-uv run pytest src/tests/interface/
-uv run pytest src/tests/infrastructure/
-uv run pytest src/tests/application/
+uv run pytest tests/interface/
+uv run pytest tests/infrastructure/
+uv run pytest tests/application/
 ```
